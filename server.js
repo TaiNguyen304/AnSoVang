@@ -254,6 +254,7 @@ setInterval(() => {
 
 // API Lấy mốc thời gian chuẩn của Server (NTP Time Sync) để đồng bộ đồng hồ tuyệt đối giữa mọi máy
 app.get('/api/game/time', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.json({ serverTime: Date.now(), clientTime: req.query._t ? Number(req.query._t) : undefined });
 });
 
@@ -297,6 +298,7 @@ app.get('/api/game/events', (req, res) => {
 
 // API Lấy trạng thái game của phòng hiện tại
 app.get('/api/game/state', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   const roomId = String(req.query.roomid || '123456').trim() || '123456';
   const targetState = getRoomState(roomId);
   const now = Date.now();
@@ -536,7 +538,10 @@ app.post('/api/game/state', (req, res) => {
     delete nextV3.isResumeQuestion;
 
     const justRungBell = Boolean(!prevV3.bellRungBy && nextV3.bellRungBy);
-    const bellCurrentlyActive = Boolean(nextV3.bellRungBy || (prevV3.bellRungBy && !isResetBellFlag && !isNewQFlag && !isResumeFlag));
+    const bellCurrentlyActive = Boolean(
+      (prevV3.bellRungBy && !isResetBellFlag && !isNewQFlag && !isResumeFlag) ||
+      nextV3.bellRungBy
+    );
 
     const isExplicitReset = (isResetFlag && !isNowRunning);
     const isExplicitStop = (
@@ -576,7 +581,7 @@ app.post('/api/game/state', (req, res) => {
         ? Math.max(0, Math.min(Math.ceil(maxDurMs / 1000), nextV3.stepTimerSeconds))
         : Math.max(0, Math.ceil(remMs / 1000));
 
-      if (bellCurrentlyActive && !justRungBell && !isStopFlag && typeof prevV3.stepTimerSeconds === 'number') {
+      if (prevV3.bellRungBy && !isResetBellFlag && !isNewQFlag && !isResumeFlag && typeof prevV3.stepTimerSeconds === 'number') {
         stoppedSec = prevV3.stepTimerSeconds;
         if (typeof prevV3.stepTimerRemainingMs === 'number') {
           remMs = prevV3.stepTimerRemainingMs;
@@ -620,6 +625,8 @@ app.post('/api/game/state', (req, res) => {
     let newRevealedStage = nextV3.revealedStage;
     if (nextV3.revealedStage === 0) {
       newRevealedStage = 0;
+    } else if (prevV3.bellRungBy && !isNewQFlag && !isResetBellFlag && !isResumeFlag && typeof prevV3.revealedStage === 'number') {
+      newRevealedStage = prevV3.revealedStage;
     } else if (!isNewQFlag && typeof prevV3.revealedStage === 'number' && typeof nextV3.revealedStage === 'number') {
       newRevealedStage = Math.max(prevV3.revealedStage, nextV3.revealedStage);
     }
@@ -628,11 +635,15 @@ app.post('/api/game/state', (req, res) => {
     let newIsBellLocked = nextV3.isBellLocked;
     let newRungPlayers = nextV3.rungPlayers || prevV3.rungPlayers || [];
 
-    if (prevV3.bellRungBy && nextV3.bellRungBy === null && !isResetBellFlag && !isNewQFlag && !isResumeFlag) {
+    if (prevV3.bellRungBy && !isResetBellFlag && !isNewQFlag && !isResumeFlag) {
       newBellRungBy = prevV3.bellRungBy;
       newIsBellLocked = true;
+      newRungPlayers = Array.isArray(prevV3.rungPlayers) ? [...prevV3.rungPlayers] : [];
       if (!newRungPlayers.includes(prevV3.bellRungBy)) {
-        newRungPlayers = [...newRungPlayers, prevV3.bellRungBy];
+        newRungPlayers.push(prevV3.bellRungBy);
+      }
+      if (prevV3.bellRungTime) {
+        nextV3.bellRungTime = prevV3.bellRungTime;
       }
     }
 
@@ -732,9 +743,16 @@ app.post('/api/game/state', (req, res) => {
   }
 
   if (data.chpState) {
+    const prevChp = gameState.chpState || {};
+    const nextChp = data.chpState;
+    const preserveChpWinner = Boolean(prevChp.buzzerWinner && nextChp.buzzerWinner !== null);
     gameState.chpState = {
-      ...(gameState.chpState || {}),
-      ...data.chpState
+      ...prevChp,
+      ...nextChp,
+      ...(preserveChpWinner ? {
+        buzzerWinner: prevChp.buzzerWinner,
+        locked: true
+      } : {})
     };
   }
 

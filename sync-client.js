@@ -506,6 +506,7 @@
   };
 
   let hasInitialNtpSync = false;
+  let hasCleanNtpBurst = false;
   async function sampleNtpTime() {
     try {
       const t0 = Date.now();
@@ -538,9 +539,10 @@
     samples.sort((a, b) => a.rtt - b.rtt);
     const best = samples[0];
 
-    if (!hasInitialNtpSync) {
+    if (!hasCleanNtpBurst) {
       window.serverTimeOffset = best.offset;
       hasInitialNtpSync = true;
+      hasCleanNtpBurst = true;
     } else {
       // Cập nhật mịn dần đều theo hàm Exponential Moving Average (85% cũ + 15% mới)
       // Tuyệt đối không nhảy vọt đột ngột khiến đồng hồ giật lùi
@@ -2638,7 +2640,7 @@
       const payload = {
         ...v3,
         bellRungBy: playerId,
-        bellRungTime: Date.now(),
+        bellRungTime: nowServer,
         rungPlayers: newRungList,
         isBellLocked: true,
         isRunning: false,
@@ -2689,22 +2691,25 @@
     if (!isLocked && isAllowed && !chp.buzzerWinner) {
       const players = window.currentGameState.players || [];
       const p = players.find(x => Number(x.id) === Number(playerId)) || { name: `Player ${playerId}` };
-      const now = new Date();
-      const timeStr = now.toLocaleTimeString('vi-VN') + '.' + String(Date.now() % 1000).padStart(3, '0');
+      const nowServerMs = (typeof window.getServerNow === 'function') ? window.getServerNow() : Date.now();
+      const now = new Date(nowServerMs);
+      const timeStr = now.toLocaleTimeString('vi-VN') + '.' + String(Math.abs(nowServerMs) % 1000).padStart(3, '0');
       
       const payload = {
-        ...chp,
         locked: true,
         buzzerWinner: {
           playerId: Number(playerId),
           name: p.name,
           time: timeStr,
-          timestamp: Date.now()
+          timestamp: nowServerMs
         }
       };
 
       // Cập nhật ngay local state
-      window.currentGameState.chpState = payload;
+      window.currentGameState.chpState = {
+        ...chp,
+        ...payload
+      };
       notifyListeners(window.currentGameState, { chpChanged: true });
 
       // Phát âm thanh Buzzer1.mp3 ngay lập tức trên máy người bấm (0ms độ trễ)
