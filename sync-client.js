@@ -2055,26 +2055,30 @@
     });
   };
 
-  // Gửi lệnh lên Server siêu tốc (0ms delay) và có lưu offline fallback
+  // Gửi lệnh lên Server siêu tốc (0ms delay) theo thứ tự tuần tự và có lưu offline fallback
   const offlineQueue = [];
   let isFlushingQueue = false;
+  let sendQueuePromise = Promise.resolve();
 
-  async function enqueueAndSendPayload(payloadData, rid) {
-    try {
-      const encryptedPayload = GameCipher.encrypt(payloadData);
-      const url = window.getServerApiUrl('/api/game/state?roomid=' + encodeURIComponent(rid));
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ payload: encryptedPayload })
-      });
-      if (res.ok) {
-        return true;
+  function enqueueAndSendPayload(payloadData, rid) {
+    sendQueuePromise = sendQueuePromise.then(async () => {
+      try {
+        const encryptedPayload = GameCipher.encrypt(payloadData);
+        const url = window.getServerApiUrl('/api/game/state?roomid=' + encodeURIComponent(rid));
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ payload: encryptedPayload })
+        });
+        if (res.ok) {
+          return true;
+        }
+      } catch (e) {
+        offlineQueue.push({ payloadData, rid });
       }
-    } catch (e) {
-      offlineQueue.push({ payloadData, rid });
-    }
-    return false;
+      return false;
+    }).catch(() => false);
+    return sendQueuePromise;
   }
 
   async function flushOfflineQueue() {

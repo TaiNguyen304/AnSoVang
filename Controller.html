@@ -3575,10 +3575,7 @@
           }
 
           const now = (typeof window.getServerNow === 'function') ? window.getServerNow() : Date.now();
-          const effectiveEndTime = (liveV3.stepTimerEndTime && Number(liveV3.stepTimerEndTime) > 0)
-            ? Number(liveV3.stepTimerEndTime)
-            : targetEndTime;
-          const remMs = effectiveEndTime - now;
+          const remMs = targetEndTime - now;
           const currentSec = Math.max(0, Math.ceil(remMs / 1000));
 
           if (currentSec < lastDispatched) {
@@ -3609,6 +3606,8 @@
                 vong3State: {
                   ...currentLiveV3,
                   revealedStage: 2,
+                  bellRungBy: null,
+                  bellRungTime: null,
                   stepTimerSeconds: 7,
                   stepTimerRemainingMs: 7000,
                   stepTimerDuration: 7,
@@ -3631,8 +3630,8 @@
                   }
                 }
               };
-              runVong3StepCountdown(7, 2, nextEndTime);
               window.broadcastStateUpdate(payload).catch(console.error);
+              runVong3StepCountdown(7, 2, nextEndTime);
               showNotification(' Hiện Gợi ý 1!');
             } else if (nextStage === 3) {
               const effectNow = Date.now();
@@ -3643,6 +3642,8 @@
                 vong3State: {
                   ...currentLiveV3,
                   revealedStage: 3,
+                  bellRungBy: null,
+                  bellRungTime: null,
                   stepTimerSeconds: 7,
                   stepTimerRemainingMs: 7000,
                   stepTimerDuration: 7,
@@ -3677,6 +3678,8 @@
                 vong3State: {
                   ...currentLiveV3,
                   revealedStage: 4,
+                  bellRungBy: null,
+                  bellRungTime: null,
                   stepTimerSeconds: 7,
                   stepTimerRemainingMs: 7000,
                   stepTimerDuration: 7,
@@ -3838,6 +3841,7 @@
             ...v3,
             revealedStage: currentStage,
             bellRungBy: null,
+            bellRungTime: null,
             isResumeQuestion: true,
             isBellLocked: false, // Chuông của người còn lại được mở lại
             isRunning: true,
