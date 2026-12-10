@@ -1808,7 +1808,11 @@
         // 3. Đồng hồ đếm 7s
         const timerV3El = document.getElementById('ctrl-v3-timer-display');
         if (timerV3El) {
-          timerV3El.textContent = `${v3.stepTimerSeconds ?? 7}s`;
+          const isRunningV3 = !!(v3.isRunning || v3.stepTimerRunning);
+          const displaySec = (isRunningV3 && typeof window.calculateRemainingSeconds === 'function')
+            ? window.calculateRemainingSeconds(v3, 7, 'v3')
+            : (v3.stepTimerSeconds ?? 7);
+          timerV3El.textContent = `${displaySec}s`;
           timerV3El.style.color = '#ffffff';
         }
 
@@ -3336,7 +3340,7 @@
 
         const now = Date.now();
         if (typeof window.playEffectAudio === 'function') {
-          window.playEffectAudio('Hiendapandung.mp3');
+          window.playEffectAudio('DungV2.mp3');
         }
 
         await window.broadcastStateUpdate({
@@ -3348,7 +3352,7 @@
               ...(window.currentGameState.audioState?.soundboard || {})
             },
             effects: {
-              track: 'Hiendapandung.mp3',
+              track: 'DungV2.mp3',
               playing: true,
               loop: false,
               timestamp: now
@@ -3508,7 +3512,13 @@
             isBoxesVisible: true,
             revealedStage: 0, // 0: Hiện ô nhưng chưa hiện nội dung
             isRunning: false,
+            stepTimerRunning: false,
+            isResetTimer: true,
+            stepTimerStartTime: 0,
+            stepTimerEndTime: 0,
+            stepTimerDuration: 7,
             stepTimerSeconds: 7,
+            stepTimerRemainingMs: 7000,
             bellRungBy: null,
             rungPlayers: [],
             isBellLocked: true,
@@ -3528,35 +3538,54 @@
         }
 
         const startTime = (typeof window.getServerNow === 'function') ? window.getServerNow() : Date.now();
-        const targetEndTime = targetEndTimeParam || (startTime + initialSeconds * 1000);
+        const targetEndTime = (typeof targetEndTimeParam === 'number') ? targetEndTimeParam : (startTime + initialSeconds * 1000);
         let lastDispatched = initialSeconds;
 
         timerIntervalV3 = setInterval(async () => {
           const liveV3 = window.currentGameState.vong3State || {};
-          // Nếu có ai bấm chuông, lập tức dừng đếm
+          // Nếu có ai bấm chuông, lập tức dừng đếm và bảo toàn thời gian còn lại
           if (liveV3.bellRungBy) {
             clearInterval(timerIntervalV3);
             timerIntervalV3 = null;
-            await window.broadcastStateUpdate({
-              vong3State: {
-                ...liveV3,
-                isRunning: false,
-                stepTimerRunning: false,
-                isBellLocked: true
-              }
-            });
-            showNotification(`${window.currentGameState.players[liveV3.bellRungBy - 1]?.name || 'Player'} đã bấm chuông! Tạm dừng câu hỏi.`);
+            const nowStop = (typeof window.getServerNow === 'function') ? window.getServerNow() : Date.now();
+            const stillRunning = !!(liveV3.isRunning || liveV3.stepTimerRunning);
+            let stoppedSec = (typeof liveV3.stepTimerSeconds === 'number') ? liveV3.stepTimerSeconds : initialSeconds;
+            if (stillRunning) {
+              const effEnd = (Number(liveV3.stepTimerEndTime) > 0) ? Number(liveV3.stepTimerEndTime) : targetEndTime;
+              const remMsStop = Math.max(0, Math.min(7000, effEnd - nowStop));
+              stoppedSec = Math.max(0, Math.ceil(remMsStop / 1000));
+              await window.broadcastStateUpdate({
+                vong3State: {
+                  ...liveV3,
+                  isRunning: false,
+                  stepTimerRunning: false,
+                  isStopTimer: true,
+                  stepTimerStartTime: 0,
+                  stepTimerEndTime: 0,
+                  stepTimerSeconds: stoppedSec,
+                  stepTimerRemainingMs: remMsStop,
+                  isBellLocked: true
+                }
+              });
+            }
+            const ctrlTimer = document.getElementById('ctrl-v3-timer-display');
+            if (ctrlTimer) ctrlTimer.textContent = `${stoppedSec}s`;
+            showNotification(`${window.currentGameState.players[liveV3.bellRungBy - 1]?.name || 'Player'} đã bấm chuông! Tạm dừng ở mốc ${stoppedSec}s.`);
             return;
           }
 
           const now = (typeof window.getServerNow === 'function') ? window.getServerNow() : Date.now();
-          const remMs = targetEndTime - now;
+          const effectiveEndTime = (liveV3.stepTimerEndTime && Number(liveV3.stepTimerEndTime) > 0)
+            ? Number(liveV3.stepTimerEndTime)
+            : targetEndTime;
+          const remMs = effectiveEndTime - now;
           const currentSec = Math.max(0, Math.ceil(remMs / 1000));
 
           if (currentSec < lastDispatched) {
             lastDispatched = currentSec;
             if (window.currentGameState.vong3State) {
               window.currentGameState.vong3State.stepTimerSeconds = currentSec;
+              window.currentGameState.vong3State.stepTimerRemainingMs = Math.max(0, remMs);
             }
             const ctrlTimer = document.getElementById('ctrl-v3-timer-display');
             if (ctrlTimer) ctrlTimer.textContent = `${currentSec}s`;
@@ -3581,6 +3610,7 @@
                   ...currentLiveV3,
                   revealedStage: 2,
                   stepTimerSeconds: 7,
+                  stepTimerRemainingMs: 7000,
                   stepTimerDuration: 7,
                   stepTimerStartTime: nextStartTime,
                   stepTimerEndTime: nextEndTime,
@@ -3614,6 +3644,7 @@
                   ...currentLiveV3,
                   revealedStage: 3,
                   stepTimerSeconds: 7,
+                  stepTimerRemainingMs: 7000,
                   stepTimerDuration: 7,
                   stepTimerStartTime: nextStartTime,
                   stepTimerEndTime: nextEndTime,
@@ -3634,8 +3665,8 @@
                   }
                 }
               };
-              runVong3StepCountdown(7, 3, nextEndTime);
               window.broadcastStateUpdate(payload).catch(console.error);
+              runVong3StepCountdown(7, 3, nextEndTime);
               showNotification(' Hiện Gợi ý 2!');
             } else if (nextStage === 4) {
               const effectNow = Date.now();
@@ -3647,6 +3678,7 @@
                   ...currentLiveV3,
                   revealedStage: 4,
                   stepTimerSeconds: 7,
+                  stepTimerRemainingMs: 7000,
                   stepTimerDuration: 7,
                   stepTimerStartTime: nextStartTime,
                   stepTimerEndTime: nextEndTime,
@@ -3667,8 +3699,8 @@
                   }
                 }
               };
-              runVong3StepCountdown(7, 4, nextEndTime);
               window.broadcastStateUpdate(payload).catch(console.error);
+              runVong3StepCountdown(7, 4, nextEndTime);
               showNotification(' Hiện Gợi ý 3!');
             } else {
               const effectNow = Date.now();
@@ -3680,9 +3712,12 @@
                   ...currentLiveV3,
                   revealedStage: 5,
                   stepTimerSeconds: 0,
+                  stepTimerRemainingMs: 0,
+                  stepTimerStartTime: 0,
                   stepTimerEndTime: 0,
                   isRunning: false,
                   stepTimerRunning: false,
+                  isStopTimer: true,
                   isBellLocked: true
                 },
                 audioState: {
@@ -3737,8 +3772,7 @@
         const now = (typeof window.getServerNow === 'function') ? window.getServerNow() : Date.now();
         const endTime = now + secondsLeft * 1000;
 
-        runVong3StepCountdown(secondsLeft, currentStage, endTime);
-        await window.broadcastStateUpdate({
+        const sendPromise = window.broadcastStateUpdate({
           vong3State: {
             ...v3,
             revealedStage: currentStage,
@@ -3746,6 +3780,7 @@
             stepTimerRunning: true,
             isStartTimer: true,
             stepTimerSeconds: secondsLeft,
+            stepTimerRemainingMs: 7000,
             stepTimerDuration: 7,
             stepTimerStartTime: now,
             stepTimerEndTime: endTime,
@@ -3753,11 +3788,13 @@
             isBellLocked: false // Chuông của các Player được chọn mở chuông được mở
           }
         });
+        runVong3StepCountdown(secondsLeft, currentStage, endTime);
+        await sendPromise;
 
         showNotification('Bắt đầu chạy Vòng 3: Hiện Chủ đề! Chuông đã mở!');
       });
 
-      // 4. NÚT: TIẾP TỤC CHẠY CÂU HỎI (Tiếp tục chạy các gợi ý còn lại, chuông của người còn lại được mở lại)
+      // 4. NÚT: TIẾP TỤC CHẠY CÂU HỎI (Tiếp tục chạy từ số thời gian còn lại của gợi ý tương ứng, chuông của người còn lại được mở lại)
       document.getElementById('btn-v3-resume-q').addEventListener('click', async () => {
         const v3 = window.currentGameState.vong3State || {};
         if (!v3.activeQuestion || !v3.isBoxesVisible) {
@@ -3775,28 +3812,48 @@
           timerIntervalV3 = null;
         }
 
-        let currentStage = v3.revealedStage || 1;
-        let secondsLeft = (v3.stepTimerSeconds > 0) ? v3.stepTimerSeconds : 7;
         const now = (typeof window.getServerNow === 'function') ? window.getServerNow() : Date.now();
-        const endTime = now + secondsLeft * 1000;
+        const isStartingFirstTime = !v3.revealedStage || v3.revealedStage === 0;
+        let currentStage = v3.revealedStage || 1;
+        let remMs;
+        if (isStartingFirstTime) {
+          remMs = 7000;
+        } else if ((v3.isRunning || v3.stepTimerRunning) && !v3.bellRungBy && Number(v3.stepTimerEndTime) > 0) {
+          remMs = Math.max(0, Math.min(7000, Number(v3.stepTimerEndTime) - now));
+        } else if (typeof v3.stepTimerRemainingMs === 'number' && v3.stepTimerRemainingMs >= 0) {
+          remMs = Math.min(7000, v3.stepTimerRemainingMs);
+        } else if (typeof v3.stepTimerSeconds === 'number' && v3.stepTimerSeconds >= 0) {
+          remMs = Math.min(7000, v3.stepTimerSeconds * 1000);
+        } else {
+          remMs = 7000;
+        }
+        let secondsLeft = Math.max(0, Math.ceil(remMs / 1000));
+        const endTime = now + remMs;
 
-        runVong3StepCountdown(secondsLeft, currentStage, endTime);
-        await window.broadcastStateUpdate({
+        const ctrlTimer = document.getElementById('ctrl-v3-timer-display');
+        if (ctrlTimer) ctrlTimer.textContent = `${secondsLeft}s`;
+
+        const sendPromise = window.broadcastStateUpdate({
           vong3State: {
             ...v3,
+            revealedStage: currentStage,
             bellRungBy: null,
+            isResumeQuestion: true,
             isBellLocked: false, // Chuông của người còn lại được mở lại
             isRunning: true,
             stepTimerRunning: true,
             isStartTimer: true,
             stepTimerSeconds: secondsLeft,
+            stepTimerRemainingMs: remMs,
             stepTimerDuration: 7,
             stepTimerStartTime: now,
             stepTimerEndTime: endTime
           }
         });
+        runVong3StepCountdown(secondsLeft, currentStage, endTime);
+        await sendPromise;
 
-        showNotification(' Tiếp tục chạy câu hỏi! Chuông đã được mở lại cho người chơi còn lại!');
+        showNotification(`Tiếp tục chạy từ ${secondsLeft}s còn lại! Chuông đã mở lại cho người chơi còn lại!`);
       });
 
       // 5. NÚT: ĐÓNG CÂU HỎI (Đóng câu hiện tại, tính là đã dùng)
@@ -3818,10 +3875,16 @@
             isBoxesVisible: false,
             revealedStage: 0,
             isRunning: false,
+            stepTimerRunning: false,
+            isResetTimer: true,
+            stepTimerStartTime: 0,
+            stepTimerEndTime: 0,
+            stepTimerDuration: 7,
             isBellLocked: true,
             bellRungBy: null,
             rungPlayers: [],
             stepTimerSeconds: 7,
+            stepTimerRemainingMs: 7000,
             usedQuestionIndices: used,
             showAnswer: false
           }
@@ -5527,7 +5590,7 @@
             area.innerHTML = `
               <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 4px; margin-bottom: 6px;">
                 <div style="color: #c084fc; font-size: 11px;">
-                  <b>CÂU HỎI SỐ ${activeQ.index || 1}</b> | Bước: <b style="color: #ffffff;">${v3.stepTimerSeconds ?? 7}s</b>
+                  <b>CÂU HỎI SỐ ${activeQ.index || 1}</b> | Bước: <b style="color: #ffffff;">${((v3.isRunning || v3.stepTimerRunning) && typeof window.calculateRemainingSeconds === 'function') ? window.calculateRemainingSeconds(v3, 7, 'v3') : (v3.stepTimerSeconds ?? 7)}s</b>
                 </div>
                 <div style="font-size: 11px; color: #4ade80;">
                   Đáp án tham khảo: <b>${activeQ.answer || '---'}</b>

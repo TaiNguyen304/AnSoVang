@@ -768,6 +768,7 @@
       revealedStage: 0, // 0: ẩn hết, 1: hiện Chủ đề, 2: hiện Gợi ý 1, 3: hiện Gợi ý 2, 4: hiện Gợi ý 3, 5: hết 7s sau gợi ý 3
       isRunning: false, // Có đang chạy bộ đếm thời gian
       stepTimerSeconds: 7, // 7 giây cho mỗi bước
+      stepTimerRemainingMs: 7000,
       bellRungBy: null, // ID người chơi bấm chuông đầu tiên (1, 2, 3, 4)
       bellRungTime: null,
       rungPlayers: [], // Danh sách người đã bấm chuông ở câu này
@@ -868,7 +869,7 @@
   const audioBlobCache = new Map();
   const KNOWN_AUDIO_TRACKS = [
     '5s.mp3', 'Congrat.mp3', 'Intro.mp3', 'Nhạc nền 1.mp3', 'Nhạc nền 2.mp3', 'Nhạc nền 3.mp3', 'Open.mp3',
-    'Buzzer.mp3', 'Buzzer1.mp3', 'Hetgio.mp3', 'Hiengoiy.mp3', 'Hiendapandung.mp3', 'MoGoiy.mp3', 'SaiV3.mp3',
+    'Buzzer.mp3', 'Buzzer1.mp3', 'Hetgio.mp3', 'Hiengoiy.mp3', 'Hiendapandung.mp3', 'DungV2.mp3', 'MoGoiy.mp3', 'SaiV3.mp3',
     'SaiV4.mp3', '2M.mp3', 'AudiQuesAns.mp3', 'AudiQues.mp3', '60s.mp3', '120s.mp3'
   ];
 
@@ -2023,6 +2024,9 @@
         delete window.currentGameState[vKey].isStartTimer;
         delete window.currentGameState[vKey].isResetTimer;
         delete window.currentGameState[vKey].isStopTimer;
+        delete window.currentGameState[vKey].isNewQuestion;
+        delete window.currentGameState[vKey].isResetBuzzer;
+        delete window.currentGameState[vKey].isResumeQuestion;
       }
     });
 
@@ -2612,6 +2616,20 @@
     const hasRung = Array.isArray(v3.rungPlayers) ? v3.rungPlayers.includes(playerId) : false;
 
     if (!v3.isBellLocked && isAllowed && !hasRung && !v3.bellRungBy) {
+      const nowServer = (typeof window.getServerNow === 'function') ? window.getServerNow() : Date.now();
+      const prevEnd = Number(v3.stepTimerEndTime) || 0;
+      const isTimerActive = !!(v3.isRunning || v3.stepTimerRunning) && prevEnd > 0;
+      const maxDurMs = (Number(v3.stepTimerDuration) || 7) * 1000;
+      let remMs = isTimerActive
+        ? Math.max(0, prevEnd - nowServer)
+        : (typeof v3.stepTimerRemainingMs === 'number'
+            ? Math.max(0, v3.stepTimerRemainingMs)
+            : (Math.max(0, Number(v3.stepTimerSeconds ?? 7)) * 1000));
+      remMs = Math.min(maxDurMs, remMs);
+      const remSec = (isTimerActive && typeof window.calculateRemainingSeconds === 'function')
+        ? window.calculateRemainingSeconds(v3, 7, 'v3')
+        : Math.max(0, Math.ceil(remMs / 1000));
+
       const newRungList = [...(v3.rungPlayers || []), playerId];
       const payload = {
         ...v3,
@@ -2619,14 +2637,14 @@
         bellRungTime: Date.now(),
         rungPlayers: newRungList,
         isBellLocked: true,
-        isRunning: false // Dừng chạy câu hỏi khi có 1 người bấm chuông
+        isRunning: false,
+        stepTimerRunning: false,
+        isStopTimer: true,
+        stepTimerStartTime: 0,
+        stepTimerEndTime: 0,
+        stepTimerSeconds: remSec,
+        stepTimerRemainingMs: remMs
       };
-
-      // Cập nhật ngay trạng thái địa phương để giao diện đổi lập tức trên cú bấm đầu tiên
-      window.currentGameState.vong3State = payload;
-      if (typeof window.renderCurrentView === 'function') {
-        try { window.renderCurrentView(); } catch(e) {}
-      }
 
       // Phát âm thanh Buzzer1.mp3 thuộc trường thứ 3 (buzzer), không phải Soundboard hay effects
       const buzzerNow = Date.now();

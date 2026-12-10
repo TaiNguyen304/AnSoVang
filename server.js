@@ -73,6 +73,7 @@ function createDefaultGameState(roomId = '123456') {
       revealedStage: 0,
       isRunning: false,
       stepTimerSeconds: 7,
+      stepTimerRemainingMs: 7000,
       bellRungBy: null,
       bellRungTime: null,
       rungPlayers: [],
@@ -520,33 +521,92 @@ app.post('/api/game/state', (req, res) => {
     const isNowRunning = nextV3.isRunning === true || nextV3.stepTimerRunning === true;
     const wasRunning = prevV3.isRunning === true || prevV3.stepTimerRunning === true;
 
-    const isExplicitStart = (nextV3.isStartTimer === true || nextV3.isResetTimer === true);
-    const isExplicitStop = (nextV3.isStopTimer === true || ((nextV3.isRunning === false || nextV3.stepTimerRunning === false) && wasRunning));
+    const isStartFlag = nextV3.isStartTimer === true;
+    const isResetFlag = nextV3.isResetTimer === true;
+    const isStopFlag = nextV3.isStopTimer === true;
+    const isNewQFlag = nextV3.isNewQuestion === true;
+    const isResetBellFlag = nextV3.isResetBuzzer === true;
+    const isResumeFlag = nextV3.isResumeQuestion === true;
 
     delete nextV3.isStartTimer;
     delete nextV3.isResetTimer;
     delete nextV3.isStopTimer;
+    delete nextV3.isNewQuestion;
+    delete nextV3.isResetBuzzer;
+    delete nextV3.isResumeQuestion;
 
-    if (isExplicitStart) {
-      const dur = Number(nextV3.stepTimerDuration || nextV3.stepTimerSeconds || 7);
+    const justRungBell = Boolean(!prevV3.bellRungBy && nextV3.bellRungBy);
+    const bellCurrentlyActive = Boolean(nextV3.bellRungBy || (prevV3.bellRungBy && !isResetBellFlag && !isNewQFlag && !isResumeFlag));
+
+    const isExplicitReset = (isResetFlag && !isNowRunning);
+    const isExplicitStop = (
+      isStopFlag ||
+      justRungBell ||
+      (bellCurrentlyActive && !isResetBellFlag && !isNewQFlag && !isResumeFlag) ||
+      ((nextV3.isRunning === false || nextV3.stepTimerRunning === false) && wasRunning)
+    );
+    const isExplicitStart = (!isExplicitStop && !isExplicitReset && (isStartFlag || (isResetFlag && isNowRunning)));
+
+    if (isExplicitReset) {
+      const dur = Number(nextV3.stepTimerDuration || 7);
       nextV3.stepTimerDuration = dur;
-      nextV3.stepTimerStartTime = Number(nextV3.stepTimerStartTime) || serverNow;
-      nextV3.stepTimerEndTime = (nextV3.isResetTimer && !isNowRunning)
-        ? 0
-        : (Number(nextV3.stepTimerEndTime) || (serverNow + dur * 1000));
+      nextV3.stepTimerStartTime = 0;
+      nextV3.stepTimerEndTime = 0;
       nextV3.stepTimerSeconds = dur;
-      nextV3.stepTimerRunning = (nextV3.isResetTimer && !isNowRunning) ? false : true;
-      nextV3.isRunning = nextV3.stepTimerRunning;
+      nextV3.stepTimerRemainingMs = dur * 1000;
+      nextV3.stepTimerRunning = false;
+      nextV3.isRunning = false;
     } else if (isExplicitStop) {
-      let stoppedSec = nextV3.stepTimerSeconds;
-      if (typeof stoppedSec !== 'number') {
-        const prevEnd = Number(prevV3.stepTimerEndTime) || 0;
-        stoppedSec = prevEnd > serverNow ? Math.max(0, Math.ceil((prevEnd - serverNow) / 1000)) : 0;
+      const maxDurMs = (Number(nextV3.stepTimerDuration || prevV3.stepTimerDuration) || 7) * 1000;
+      let remMs;
+      if (typeof nextV3.stepTimerRemainingMs === 'number' && nextV3.stepTimerRemainingMs >= 0 && (isStopFlag || justRungBell)) {
+        remMs = nextV3.stepTimerRemainingMs;
+      } else if (wasRunning && (Number(prevV3.stepTimerEndTime) || 0) > 0) {
+        remMs = Math.max(0, Number(prevV3.stepTimerEndTime) - serverNow);
+      } else if (typeof prevV3.stepTimerRemainingMs === 'number' && bellCurrentlyActive && !justRungBell) {
+        remMs = prevV3.stepTimerRemainingMs;
+      } else if (typeof nextV3.stepTimerSeconds === 'number') {
+        remMs = nextV3.stepTimerSeconds * 1000;
+      } else {
+        remMs = maxDurMs;
       }
-      nextV3.stepTimerSeconds = Math.max(0, stoppedSec);
+      remMs = Math.max(0, Math.min(maxDurMs, remMs));
+
+      let stoppedSec = (isStopFlag && typeof nextV3.stepTimerSeconds === 'number')
+        ? Math.max(0, Math.min(Math.ceil(maxDurMs / 1000), nextV3.stepTimerSeconds))
+        : Math.max(0, Math.ceil(remMs / 1000));
+
+      if (bellCurrentlyActive && !justRungBell && !isStopFlag && typeof prevV3.stepTimerSeconds === 'number') {
+        stoppedSec = prevV3.stepTimerSeconds;
+        if (typeof prevV3.stepTimerRemainingMs === 'number') {
+          remMs = prevV3.stepTimerRemainingMs;
+        }
+      }
+
+      nextV3.stepTimerSeconds = stoppedSec;
+      nextV3.stepTimerRemainingMs = remMs;
+      nextV3.stepTimerStartTime = 0;
       nextV3.stepTimerEndTime = 0;
       nextV3.stepTimerRunning = false;
       nextV3.isRunning = false;
+    } else if (isExplicitStart) {
+      const dur = Number(nextV3.stepTimerDuration || 7);
+      const maxDurMs = dur * 1000;
+      let remMs;
+      if (typeof nextV3.stepTimerRemainingMs === 'number' && nextV3.stepTimerRemainingMs >= 0) {
+        remMs = Math.min(maxDurMs, nextV3.stepTimerRemainingMs);
+      } else if (typeof nextV3.stepTimerSeconds === 'number' && nextV3.stepTimerSeconds >= 0) {
+        remMs = Math.min(maxDurMs, nextV3.stepTimerSeconds * 1000);
+      } else {
+        remMs = maxDurMs;
+      }
+      nextV3.stepTimerDuration = dur;
+      nextV3.stepTimerStartTime = serverNow;
+      nextV3.stepTimerEndTime = serverNow + remMs;
+      nextV3.stepTimerRemainingMs = remMs;
+      nextV3.stepTimerSeconds = Math.max(0, Math.ceil(remMs / 1000));
+      nextV3.stepTimerRunning = true;
+      nextV3.isRunning = true;
     } else {
       nextV3.isRunning = (nextV3.isRunning !== undefined) ? nextV3.isRunning : (prevV3.isRunning || false);
       nextV3.stepTimerRunning = (nextV3.stepTimerRunning !== undefined) ? nextV3.stepTimerRunning : (prevV3.stepTimerRunning || false);
@@ -554,12 +614,13 @@ app.post('/api/game/state', (req, res) => {
       nextV3.stepTimerEndTime = Number(nextV3.stepTimerEndTime) || prevV3.stepTimerEndTime || 0;
       nextV3.stepTimerDuration = Number(nextV3.stepTimerDuration) || prevV3.stepTimerDuration || 7;
       nextV3.stepTimerSeconds = (typeof nextV3.stepTimerSeconds === 'number') ? nextV3.stepTimerSeconds : (typeof prevV3.stepTimerSeconds === 'number' ? prevV3.stepTimerSeconds : 7);
+      nextV3.stepTimerRemainingMs = (typeof nextV3.stepTimerRemainingMs === 'number') ? nextV3.stepTimerRemainingMs : (typeof prevV3.stepTimerRemainingMs === 'number' ? prevV3.stepTimerRemainingMs : (nextV3.stepTimerSeconds * 1000));
     }
 
     let newRevealedStage = nextV3.revealedStage;
     if (nextV3.revealedStage === 0) {
       newRevealedStage = 0;
-    } else if (!nextV3.isNewQuestion && typeof prevV3.revealedStage === 'number' && typeof nextV3.revealedStage === 'number') {
+    } else if (!isNewQFlag && typeof prevV3.revealedStage === 'number' && typeof nextV3.revealedStage === 'number') {
       newRevealedStage = Math.max(prevV3.revealedStage, nextV3.revealedStage);
     }
 
@@ -567,7 +628,7 @@ app.post('/api/game/state', (req, res) => {
     let newIsBellLocked = nextV3.isBellLocked;
     let newRungPlayers = nextV3.rungPlayers || prevV3.rungPlayers || [];
 
-    if (prevV3.bellRungBy && nextV3.bellRungBy === null && !nextV3.isResetBuzzer && !nextV3.isNewQuestion) {
+    if (prevV3.bellRungBy && nextV3.bellRungBy === null && !isResetBellFlag && !isNewQFlag && !isResumeFlag) {
       newBellRungBy = prevV3.bellRungBy;
       newIsBellLocked = true;
       if (!newRungPlayers.includes(prevV3.bellRungBy)) {
