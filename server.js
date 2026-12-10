@@ -625,6 +625,8 @@ app.post('/api/game/state', (req, res) => {
     let newRevealedStage = nextV3.revealedStage;
     if (nextV3.revealedStage === 0) {
       newRevealedStage = 0;
+    } else if (nextV3.showAnswer === true) {
+      newRevealedStage = Math.max(Number(prevV3.revealedStage) || 0, Number(nextV3.revealedStage) || 4, 4);
     } else if (prevV3.bellRungBy && !isNewQFlag && !isResetBellFlag && !isResumeFlag && typeof prevV3.revealedStage === 'number') {
       newRevealedStage = prevV3.revealedStage;
     } else if (!isNewQFlag && typeof prevV3.revealedStage === 'number' && typeof nextV3.revealedStage === 'number') {

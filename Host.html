@@ -751,6 +751,9 @@
         const bellRungBy = v3.bellRungBy;
         const players = state.players || [];
 
+        const showAns = !!v3.showAnswer;
+        const effectiveStage = showAns ? Math.max(stage, 4) : stage;
+
         if (!activeQ || !isVisible) {
           lastRenderedHostV3Key = 'none';
           v3El.innerHTML = `
@@ -763,7 +766,7 @@
           return;
         }
 
-        const currentHostV3Key = `${activeQ.index}_${isVisible}_${stage}_${allowed.join(',')}_${rungList.join(',')}_${bellRungBy}_${v3.isBellLocked}`;
+        const currentHostV3Key = `${activeQ.index}_${isVisible}_${stage}_${showAns}_${allowed.join(',')}_${rungList.join(',')}_${bellRungBy}_${v3.isBellLocked}`;
         const timerV3El = document.getElementById('host-v3-timer-display');
         if (timerV3El && lastRenderedHostV3Key === currentHostV3Key) {
           const displaySec = (typeof window.calculateRemainingSeconds === 'function')
@@ -857,10 +860,10 @@
 
           <!-- 4 Ô: 1 Ô Chủ đề + 3 Ô Gợi ý -->
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px;">
-            ${renderBox('CHỦ ĐỀ', activeQ.topic, stage >= 1, '#c084fc', 'linear-gradient(135deg, #581c87, #3b0764)')}
-            ${renderBox('GỢI Ý 1', activeQ.clue1, stage >= 2, '#38bdf8', 'linear-gradient(135deg, #0369a1, #0c4a6e)')}
-            ${renderBox('GỢI Ý 2', activeQ.clue2, stage >= 3, '#f59e0b', 'linear-gradient(135deg, #b45309, #78350f)')}
-            ${renderBox('GỢI Ý 3', activeQ.clue3, stage >= 4, '#f43f5e', 'linear-gradient(135deg, #be123c, #881337)')}
+            ${renderBox('CHỦ ĐỀ', activeQ.topic, effectiveStage >= 1, '#c084fc', 'linear-gradient(135deg, #581c87, #3b0764)')}
+            ${renderBox('GỢI Ý 1', activeQ.clue1, effectiveStage >= 2, '#38bdf8', 'linear-gradient(135deg, #0369a1, #0c4a6e)')}
+            ${renderBox('GỢI Ý 2', activeQ.clue2, effectiveStage >= 3, '#f59e0b', 'linear-gradient(135deg, #b45309, #78350f)')}
+            ${renderBox('GỢI Ý 3', activeQ.clue3, effectiveStage >= 4, '#f43f5e', 'linear-gradient(135deg, #be123c, #881337)')}
           </div>
 
           <!-- Bảng 4 người chơi theo dõi tín hiệu chuông -->
@@ -876,13 +879,15 @@
             </div>
           </div>
 
-          <!-- Hộp đáp án dành riêng cho Host dẫn chương trình -->
-          <div style="background: linear-gradient(135deg, #064e3b, #022c22); border: 2px solid #10b981; border-radius: 12px; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;">
+          <!-- Hộp đáp án dành riêng cho Host dẫn chương trình (Nổi bật khi Controller bấm Hiện đáp án đúng) -->
+          <div style="background: ${showAns ? 'linear-gradient(135deg, #854d0e, #713f12)' : 'linear-gradient(135deg, #064e3b, #022c22)'}; border: ${showAns ? '3px solid #facc15' : '2px solid #10b981'}; box-shadow: ${showAns ? '0 0 22px rgba(250, 204, 21, 0.55)' : 'none'}; border-radius: 12px; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s ease;">
             <div>
-              <span style="font-size: 11px; color: #6ee7b7; font-weight: bold; text-transform: uppercase;">Đáp án:</span>
-              <div style="font-size: 20px; color: #ffffff; font-weight: bold; margin-top: 2px;">${activeQ.answer || '---'}</div>
+              <span style="font-size: 11px; color: ${showAns ? '#fef08a' : '#6ee7b7'}; font-weight: bold; text-transform: uppercase;">${showAns ? 'ĐÁP ÁN ĐÚNG (ĐÃ HIỆN CÔNG KHAI):' : 'Đáp án:'}</span>
+              <div style="font-size: ${showAns ? '24px' : '20px'}; color: #ffffff; font-weight: bold; margin-top: 2px;">${activeQ.answer || '---'}</div>
             </div>
-            <span style="background: #10b981; color: #000000; font-size: 12px; font-weight: bold; padding: 4px 12px; border-radius: 6px;">HOST ONLY</span>
+            <span style="background: ${showAns ? '#facc15' : '#10b981'}; color: #000000; font-size: 12px; font-weight: bold; padding: 5px 12px; border-radius: 6px;">
+              ${showAns ? 'ĐÃ HIỆN ĐÁP ÁN ĐÚNG' : 'HOST ONLY'}
+            </span>
           </div>
         `;
       }

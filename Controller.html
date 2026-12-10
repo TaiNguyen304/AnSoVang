@@ -1648,7 +1648,7 @@
         const v2ShowAns = state.vong2State?.showAnswer ? '1' : '0';
         const v2Bets = JSON.stringify(state.vong2State?.bets || {});
         const v2Key = `${state.vong2State?.scene || 'none'}_${v2Topic}_${v2Chosen}_${v2ActiveQ}_${v2ShowAns}_${v2Bets}_${state.vong2State?.scored}`;
-        const v3Key = state.vong3State?.revealedStage ?? 'none';
+        const v3Key = `${state.vong3State?.isBoxesVisible}_${state.vong3State?.revealedStage ?? 'none'}_${!!state.vong3State?.showAnswer}_${state.vong3State?.bellRungBy ?? 'none'}_${state.vong3State?.isBellLocked}`;
         const v4BoxesStr = JSON.stringify((state.vong4State?.boxes || []).map(b => `${b.id}_${b.money}_${b.revealedMoney}_${b.revealedClue}`));
         const v4Key = `${state.vong4State?.selectedBoxId}_${state.vong4State?.totalMoney}_${state.vong4State?.showGiftClue}_${state.vong4State?.showAnswer}_${state.vong4State?.resultStatus}_${v4BoxesStr}`;
         const chpQ = state.chpState?.activeQuestion ? `${state.chpState.activeQuestion.index}_${state.chpState.activeQuestion.q}` : 'none';
@@ -3924,12 +3924,37 @@
 
         const currentShow = !!v3.showAnswer;
         const nextShow = !currentShow;
+        const nextStage = nextShow ? Math.max(Number(v3.revealedStage) || 0, 4) : v3.revealedStage;
+
+        if (nextShow && timerIntervalV3) {
+          clearInterval(timerIntervalV3);
+          timerIntervalV3 = null;
+        }
+
+        const updateV3 = {
+          ...v3,
+          showAnswer: nextShow,
+          revealedStage: nextStage
+        };
+
+        if (nextShow && (v3.isRunning || v3.stepTimerRunning)) {
+          const nowStop = (typeof window.getServerNow === 'function') ? window.getServerNow() : Date.now();
+          const effEnd = Number(v3.stepTimerEndTime) || 0;
+          const remMsStop = effEnd > 0
+            ? Math.max(0, Math.min(7000, effEnd - nowStop))
+            : (typeof v3.stepTimerRemainingMs === 'number' ? Math.max(0, Math.min(7000, v3.stepTimerRemainingMs)) : 7000);
+          updateV3.isRunning = false;
+          updateV3.stepTimerRunning = false;
+          updateV3.isStopTimer = true;
+          updateV3.stepTimerStartTime = 0;
+          updateV3.stepTimerEndTime = 0;
+          updateV3.stepTimerSeconds = Math.max(0, Math.ceil(remMsStop / 1000));
+          updateV3.stepTimerRemainingMs = remMsStop;
+          updateV3.isBellLocked = true;
+        }
+
         await window.broadcastStateUpdate({
-          vong3State: {
-            ...v3,
-            showAnswer: nextShow,
-            revealedStage: nextShow ? 4 : v3.revealedStage
-          }
+          vong3State: updateV3
         });
 
         showNotification(!currentShow ? ' Đã hiển thị đáp án Vòng 3 & mở toàn bộ gợi ý!' : ' Đã ẩn đáp án Vòng 3!');
@@ -5603,10 +5628,10 @@
 
               <!-- 4 Ô: Chủ đề và 3 gợi ý -->
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;">
-                ${renderBox('CHỦ ĐỀ', activeQ.topic, stage >= 1, '#c084fc', 'linear-gradient(135deg, #581c87, #3b0764)')}
-                ${renderBox('GỢI Ý 1', activeQ.clue1, stage >= 2, '#38bdf8', 'linear-gradient(135deg, #0369a1, #0c4a6e)')}
-                ${renderBox('GỢI Ý 2', activeQ.clue2, stage >= 3, '#f59e0b', 'linear-gradient(135deg, #b45309, #78350f)')}
-                ${renderBox('GỢI Ý 3', activeQ.clue3, stage >= 4, '#f43f5e', 'linear-gradient(135deg, #be123c, #881337)')}
+                ${renderBox('CHỦ ĐỀ', activeQ.topic, !!v3.showAnswer || stage >= 1, '#c084fc', 'linear-gradient(135deg, #581c87, #3b0764)')}
+                ${renderBox('GỢI Ý 1', activeQ.clue1, !!v3.showAnswer || stage >= 2, '#38bdf8', 'linear-gradient(135deg, #0369a1, #0c4a6e)')}
+                ${renderBox('GỢI Ý 2', activeQ.clue2, !!v3.showAnswer || stage >= 3, '#f59e0b', 'linear-gradient(135deg, #b45309, #78350f)')}
+                ${renderBox('GỢI Ý 3', activeQ.clue3, !!v3.showAnswer || stage >= 4, '#f43f5e', 'linear-gradient(135deg, #be123c, #881337)')}
               </div>
 
               <!-- Theo dõi tín hiệu chuông 4 người chơi -->
