@@ -731,7 +731,7 @@
 
               <div style="display: flex; align-items: center; gap: 4px;">
                 <div style="background: #0f172a; border: 1px solid #22c55e; padding: 2px 6px; border-radius: 4px; text-align: center; display: flex; align-items: center; gap: 3px;">
-                  <span style="font-size: 8px; color: #94a3b8;">120S:</span>
+                  <span style="font-size: 8px; color: #94a3b8;">Thời gian:</span>
                   <span id="ctrl-v4-timer-display" style="font-size: 12px; color: #ffffff; font-weight: bold;">120s</span>
                 </div>
               </div>
@@ -4638,6 +4638,7 @@
           chpState: {
             ...chp,
             buzzerWinner: null,
+            rungPlayers: [],
             locked: false
           }
         });
@@ -4650,6 +4651,7 @@
           chpState: {
             ...chp,
             buzzerWinner: null,
+            rungPlayers: [],
             locked: true
           }
         });
@@ -4743,7 +4745,8 @@
             showQuestion: false,
             showAnswer: false,
             locked: true,
-            buzzerWinner: null
+            buzzerWinner: null,
+            rungPlayers: []
           }
         });
         showNotification('Đã ĐÓNG Câu hỏi phụ hiện tại & reset chuông.');
@@ -4774,7 +4777,8 @@
             showAnswer: false,
             showOnViewer: true,
             locked: true,
-            buzzerWinner: null
+            buzzerWinner: null,
+            rungPlayers: []
           }
         });
         showNotification(`Đã mở Câu hỏi phụ mới (Câu số ${picked.idx + 1})!`);
@@ -5702,7 +5706,7 @@
                 </span>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 11px; color: #ffffff;">120s: <b id="ctrl-v4-preview-timer-val" style="color: #ffffff;">${(typeof window.calculateRemainingSeconds === 'function') ? window.calculateRemainingSeconds(v4Live, 120, 'v4') : (v4Live.timerSeconds ?? 120)}s</b></span>
+                <span style="font-size: 11px; color: #ffffff;">Thời gian: <b id="ctrl-v4-preview-timer-val" style="color: #ffffff;">${(typeof window.calculateRemainingSeconds === 'function') ? window.calculateRemainingSeconds(v4Live, 120, 'v4') : (v4Live.timerSeconds ?? 120)}s</b></span>
                 <span id="ctrl-v4-preview-timer-status" style="font-size: 11px; color: #94a3b8;">${v4Live.timerRunning ? 'Đang chạy' : 'Đang dừng'}</span>
               </div>
             </div>

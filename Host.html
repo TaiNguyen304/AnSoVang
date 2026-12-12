@@ -920,7 +920,7 @@
           const displaySec = (typeof window.calculateRemainingSeconds === 'function')
             ? window.calculateRemainingSeconds(v4, 120, 'v4')
             : (v4.timerSeconds ?? 120);
-          timerV4El.textContent = `120s: ${displaySec}s`;
+          timerV4El.textContent = `Thời gian: ${displaySec}s`;
           timerV4El.style.color = '#ffffff';
           return;
         }
@@ -979,7 +979,7 @@
 
             <div style="display: flex; align-items: center; gap: 12px;">
               <div id="host-v4-timer-display" style="background: #0f172a; border: 2px solid #eab308; padding: 6px 20px; border-radius: 10px; font-size: 22px; color: #ffffff; font-weight: bold;">
-                120s: ${(typeof window.calculateRemainingSeconds === 'function') ? window.calculateRemainingSeconds(v4, 120, 'v4') : (v4.timerSeconds ?? 120)}s
+                Thời gian: ${(typeof window.calculateRemainingSeconds === 'function') ? window.calculateRemainingSeconds(v4, 120, 'v4') : (v4.timerSeconds ?? 120)}s
               </div>
             </div>
           </div>

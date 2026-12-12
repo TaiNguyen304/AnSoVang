@@ -273,7 +273,7 @@
         <div id="p-v1-result-box" style="display: none; flex-direction: column; gap: 6px; flex-shrink: 0;">
           <!-- Đáp án đúng -->
           <div id="p-v1-answer-box" style="background: #0f172a; border: 1.5px solid #22c55e; border-radius: 8px; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center;">
-            <span style="color: #a7f3d0; font-size: 12px;">ĐÁP ÁN ĐÚNG CỦA CHƯƠNG TRÌNH:</span>
+            <span style="color: #a7f3d0; font-size: 12px;">ĐÁP ÁN ĐÚNG:</span>
             <span id="p-v1-correct-text" style="font-size: 16px; color: white; background: #059669; padding: 2px 12px; border-radius: 5px;">ĐÚNG</span>
           </div>
 
@@ -312,7 +312,7 @@
       <!-- VIEW KHÁN GIẢ -->
       <div id="view-khangia" class="view-container" style="background: #1e293b; border-radius: 12px; padding: 12px; border: 2px solid #ec4899;">
         <h3 style="margin: 0 0 10px 0; font-size: 18px; color: #f472b6; flex-shrink: 0;">KHÁN GIẢ</h3>
-        <div id="player-kg-content" style="flex: 1; min-height: 0; overflow-y: auto;">Đang chờ câu hỏi khán giả...</div>
+        <div id="player-kg-content" style="flex: 1; min-height: 0; overflow-y: auto;"></div>
       </div>
 
     </div>
@@ -487,32 +487,13 @@
           if (isMyTurn && isTimerActive) {
             btnDung.disabled = false;
             btnSai.disabled = false;
-            if (statusBanner) {
-              statusBanner.style.display = 'block';
-              statusBanner.innerHTML = `<span style="color: #4ade80; font-weight: bold;">5 GIÂY ĐANG CHẠY (${remSec}s)! BẠN CÓ THỂ CHỌN HOẶC ĐỔI ĐÁP ÁN LIÊN TỤC!</span>`;
-              statusBanner.style.borderColor = '#22c55e';
-            }
           } else {
             btnDung.disabled = true;
             btnSai.disabled = true;
-            if (statusBanner) {
-              if (isMyTurn) {
-                if (remSec === 0 || (!v1.timerRunning && v1.activeQuestion)) {
-                  const ansText = v1.answers?.[myPlayerId] || lastSelectedAnswer || 'Chưa chọn';
-                  statusBanner.style.display = 'block';
-                  statusBanner.innerHTML = `<span style="color: #facc15; font-weight: bold;">Hết 5 giây! Đã khóa đáp án của bạn: <b>[${ansText}]</b></span>`;
-                  statusBanner.style.borderColor = '#eab308';
-                } else {
-                  statusBanner.style.display = 'none';
-                  statusBanner.innerHTML = '';
-                  statusBanner.style.borderColor = '#334155';
-                }
-              } else {
-                statusBanner.style.display = 'block';
-                statusBanner.innerHTML = `Đang là Lượt 2 của Player 3 & Player 4. Hãy chú ý theo dõi.`;
-                statusBanner.style.borderColor = '#334155';
-              }
-            }
+          }
+          if (statusBanner) {
+            statusBanner.style.display = 'none';
+            statusBanner.innerHTML = '';
           }
 
           // Cập nhật nút đã chọn từ state hoặc lựa chọn cục bộ vừa bấm (chống giật lùi)
@@ -527,25 +508,28 @@
               correctText.style.background = v1.activeQuestion.a === 'Đúng' ? '#0284c7' : '#e11d48';
             }
 
-            if (v1.scored && isMyTurn) {
-              const isCorrect = (myAns === v1.activeQuestion.a);
-              if (isCorrect) {
-                scoreResult.style.background = '#064e3b';
-                scoreResult.style.border = '2px solid #22c55e';
-                scoreResult.innerHTML = `<b style="color: #4ade80; font-size: 18px;">CHÍNH XÁC! BẠN ĐƯỢC +10 ĐIỂM</b>`;
+            if (scoreResult) {
+              if (v1.scored && isMyTurn) {
+                scoreResult.style.display = 'block';
+                const isCorrect = (myAns === v1.activeQuestion.a);
+                if (isCorrect) {
+                  scoreResult.style.background = '#064e3b';
+                  scoreResult.style.border = '2px solid #22c55e';
+                  scoreResult.innerHTML = `<b style="color: #4ade80; font-size: 18px;">Bạn đã trả lời đúng</b>`;
+                } else {
+                  scoreResult.style.background = '#4c0519';
+                  scoreResult.style.border = '2px solid #ef4444';
+                  scoreResult.innerHTML = `<b style="color: #f87171; font-size: 18px;">Bạn đã trả lời sai</b>`;
+                }
+              } else if (!isMyTurn) {
+                scoreResult.style.display = 'none';
+                scoreResult.innerHTML = '';
               } else {
-                scoreResult.style.background = '#4c0519';
-                scoreResult.style.border = '2px solid #ef4444';
-                scoreResult.innerHTML = `<b style="color: #f87171;">CHƯA CHÍNH XÁC! (Bạn chọn: ${myAns || 'Không chọn'} - Đáp án: ${v1.activeQuestion.a})</b>`;
+                scoreResult.style.display = 'block';
+                scoreResult.style.background = '#0f172a';
+                scoreResult.style.border = '1px solid #334155';
+                scoreResult.innerHTML = `Chờ Controller bấm "Chấm điểm"...`;
               }
-            } else if (!isMyTurn) {
-              scoreResult.style.background = '#0f172a';
-              scoreResult.style.border = '1px solid #334155';
-              scoreResult.innerHTML = `Lượt thi của Player 3 & Player 4.`;
-            } else {
-              scoreResult.style.background = '#0f172a';
-              scoreResult.style.border = '1px solid #334155';
-              scoreResult.innerHTML = `Chờ Controller bấm "Chấm điểm"...`;
             }
           } else {
             if (resultBox) resultBox.style.display = 'none';
@@ -581,7 +565,9 @@
         const scene = v2.scene || 'topics_board';
         const chosen = Array.isArray(v2.chosenTopics) ? v2.chosenTopics : [];
         const activeQ = v2.activeQuestion;
-        const currentV2Key = `${scene}_${chosen.join(',')}_${v2.selectedTopicIndex}_${activeQ ? activeQ.question : 'none'}_${activeQ?.isOpened}_${v2.showAnswer}_${v2.scored}_${JSON.stringify(v2.bets)}_${v2.activePlayerTurn}`;
+        const activeTurnId = Number(v2.activePlayerTurn || 1);
+        const activePlayerName = (state.players && state.players[activeTurnId - 1]?.name) || `Người chơi ${activeTurnId}`;
+        const currentV2Key = `${scene}_${chosen.join(',')}_${v2.selectedTopicIndex}_${activeQ ? activeQ.question : 'none'}_${activeQ?.isOpened}_${v2.showAnswer}_${v2.scored}_${v2.awardedScore || 0}_${JSON.stringify(v2.bets)}_${activeTurnId}_${activePlayerName}`;
 
         if (lastRenderedV2Key === currentV2Key) {
           const timerEl = document.getElementById('p-v2-timer-display');
@@ -616,10 +602,8 @@
             const shadow = isCurrent ? '0 0 16px rgba(250,204,21,0.6)' : 'none';
 
             return `
-              <div style="background: ${bg}; border: ${border}; box-shadow: ${shadow}; color: white; padding: 12px 14px; border-radius: 12px; text-align: center; flex: 1; min-width: 130px; transition: all 0.3s ease;">
-                <div style="font-size: 11px; color: ${isChosen ? '#f5d0fe' : '#bae6fd'}; text-transform: uppercase;">Chủ đề ${globalIdx + 1}</div>
-                <div style="font-size: 15px; font-weight: bold; margin-top: 3px;">${t.topic}</div>
-                <div style="font-size: 10px; margin-top: 3px; opacity: 0.9;">${isChosen ? 'ĐÃ CHỌN' : 'CHƯA CHỌN'}</div>
+              <div style="background: ${bg}; border: ${border}; box-shadow: ${shadow}; color: white; padding: 14px; border-radius: 12px; text-align: center; flex: 1; min-width: 130px; display: flex; align-items: center; justify-content: center; transition: all 0.3s ease;">
+                <div style="font-size: 15px; font-weight: bold;">${t.topic}</div>
               </div>
             `;
           };
@@ -714,7 +698,9 @@
               if (scoredBanner) {
                 scoredBanner.style.display = v2.scored ? 'block' : 'none';
                 if (v2.scored) {
-                  scoredBanner.innerHTML = `KẾT QUẢ: Player ${v2.activePlayerTurn || 1} được cộng +${v2.awardedScore || 0} điểm từ Đáp án đúng ${optLabels[correctIdx - 1] || correctIdx}!`;
+                  scoredBanner.innerHTML = isMyTurn
+                    ? `Bạn được cộng ${v2.awardedScore || 0} điểm`
+                    : `${activePlayerName} được cộng ${v2.awardedScore || 0} điểm`;
                 }
               }
               return;
@@ -783,7 +769,7 @@
                 </div>
 
                 <div id="p-v2-scored-banner" style="display: ${v2.scored ? 'block' : 'none'}; margin-top: 12px; background: #064e3b; border: 2px solid #22c55e; border-radius: 10px; padding: 10px; font-size: 15px; color: #a7f3d0; text-align: center; font-weight: bold;">
-                  KẾT QUẢ: Player ${v2.activePlayerTurn || 1} được cộng +${v2.awardedScore || 0} điểm từ Đáp án đúng ${optLabels[correctIdx - 1] || correctIdx}!
+                  ${isMyTurn ? `Bạn được cộng ${v2.awardedScore || 0} điểm` : `${activePlayerName} được cộng ${v2.awardedScore || 0} điểm`}
                 </div>
               </div>
             `;
@@ -814,7 +800,8 @@
           return;
         }
 
-        const currentV3Key = `${activeQ.index}_${isVisible}_${stage}_${allowed.join(',')}_${rungList.join(',')}_${bellRungBy}_${v3.isBellLocked}`;
+        const otherName = bellRungBy ? ((state.players && state.players[bellRungBy - 1]?.name) || `Người chơi ${bellRungBy}`) : '';
+        const currentV3Key = `${activeQ.index}_${isVisible}_${stage}_${allowed.join(',')}_${rungList.join(',')}_${bellRungBy}_${otherName}_${v3.isBellLocked}`;
         const timerEl = document.getElementById('p-v3-timer-step-display');
         if (timerEl && lastRenderedV3Key === currentV3Key) {
           const displaySec = (typeof window.calculateRemainingSeconds === 'function')
@@ -827,94 +814,63 @@
 
         const renderBox = (title, content, isRevealed, borderCol, bgGrad) => {
           return `
-            <div style="background: ${isRevealed ? bgGrad : '#0f172a'}; border: 2px solid ${isRevealed ? borderCol : '#334155'}; border-radius: 12px; padding: 14px 18px; transition: all 0.3s ease;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                <span style="font-size: 12px; color: ${isRevealed ? '#facc15' : '#64748b'}; font-weight: bold; text-transform: uppercase;">${title}</span>
-                <span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: ${isRevealed ? 'rgba(0,0,0,0.3)' : '#1e293b'}; color: ${isRevealed ? '#ffffff' : '#64748b'};">
-                  ${isRevealed ? 'ĐÃ MỞ' : 'ĐANG ẨN'}
-                </span>
-              </div>
-              <div style="font-size: 16px; color: ${isRevealed ? '#ffffff' : '#64748b'}; font-weight: ${isRevealed ? 'bold' : 'normal'}; min-height: 24px;">
-                ${isRevealed ? content : '<i style="color: #475569;">[Nội dung đang ẩn...]</i>'}
-              </div>
+            <div style="background: ${isRevealed ? bgGrad : '#0f172a'}; border: 2px solid ${isRevealed ? borderCol : '#334155'}; border-radius: 12px; padding: 14px 18px; min-height: 76px; display: flex; flex-direction: column; justify-content: ${isRevealed ? 'flex-start' : 'center'}; transition: all 0.3s ease;">
+              <div style="font-size: ${isRevealed ? '12px' : '14px'}; color: ${isRevealed ? '#facc15' : '#64748b'}; font-weight: bold; text-transform: uppercase; ${isRevealed ? 'margin-bottom: 4px;' : 'text-align: center;'}">${title}</div>
+              ${isRevealed ? `<div style="font-size: 16px; color: #ffffff; font-weight: bold; min-height: 24px;">${content}</div>` : ''}
             </div>
           `;
         };
 
-        let bellAreaHtml = '';
+        const canRing = !isMyBuzzer && !isOtherBuzzer && isAllowed && !hasRung && !v3.isBellLocked;
+        let subTextHtml = '';
         if (isMyBuzzer) {
-          bellAreaHtml = `
-            <div style="background: linear-gradient(135deg, #15803d, #166534); border: 3px solid #facc15; box-shadow: 0 0 30px rgba(250, 204, 21, 0.6); border-radius: 16px; padding: 20px; text-align: center; animation: pulse 1s infinite;">
-              <h2 style="font-size: 22px; color: #facc15; margin: 6px 0; font-weight: 900;">BẠN ĐÃ BẤM CHUÔNG THÀNH CÔNG!</h2>
-            </div>
-          `;
+          subTextHtml = `<span style="color: #4ade80;">Bạn đã bấm</span>`;
         } else if (isOtherBuzzer) {
-          const otherName = state.players[bellRungBy - 1]?.name || `Player ${bellRungBy}`;
-          bellAreaHtml = `
-            <div style="background: #1e293b; border: 2px solid #eab308; border-radius: 16px; padding: 18px; text-align: center;">
-              <h3 style="font-size: 18px; color: #facc15; margin: 4px 0;">${otherName} đã bấm chuông giành quyền!</h3>
-              <p style="color: #94a3b8; font-size: 13px; margin: 0;">Chuông đang tạm dừng trong lúc thí sinh trả lời.</p>
-            </div>
-          `;
-        } else if (!isAllowed) {
-          bellAreaHtml = `
-            <div style="background: #0f172a; border: 2px dashed #475569; border-radius: 16px; padding: 18px; text-align: center; opacity: 0.8;">
-              <div style="font-size: 15px; color: #94a3b8; margin-top: 4px;">Bạn không nằm trong danh sách mở chuông ở câu này.</div>
-            </div>
-          `;
-        } else if (hasRung) {
-          bellAreaHtml = `
-            <div style="background: #0f172a; border: 2px dashed #ef4444; border-radius: 16px; padding: 18px; text-align: center;">
-              <div style="font-size: 15px; color: #f87171; margin-top: 4px;">Bạn đã bấm chuông ở lượt trước của câu này rồi.</div>
-            </div>
-          `;
-        } else if (v3.isBellLocked) {
-          bellAreaHtml = `
-            <div style="background: #0f172a; border: 2px solid #334155; border-radius: 16px; padding: 18px; text-align: center;">
-              <div style="font-size: 16px; color: #94a3b8; font-weight: bold; margin-top: 4px;">CHUÔNG ĐANG KHÓA</div>
-              <div style="font-size: 12px; color: #64748b; margin-top: 2px;">Chuông sẽ mở tự động khi Controller bắt đầu chạy câu hỏi</div>
-            </div>
-          `;
-        } else {
-          bellAreaHtml = `
-            <div style="text-align: center;">
-              <button id="btn-player-buzzer" class="btn" style="background: radial-gradient(circle, #ef4444 0%, #b91c1c 100%); color: white; border: 4px solid #facc15; box-shadow: 0 0 35px rgba(239, 68, 68, 0.8); border-radius: 999px; padding: 22px 48px; font-size: 22px; font-weight: 900; letter-spacing: 1px; cursor: pointer; transition: all 0.1s ease; transform: scale(1.05); display: inline-flex; align-items: center; gap: 12px;">
-                BẤM CHUÔNG NGAY!
-              </button>
-              <div style="color: #4ade80; font-size: 14px; font-weight: bold; margin-top: 10px; animation: pulse 1s infinite;">
-                CHUÔNG ĐANG MỞ - BẤM ĐỂ GIÀNH QUYỀN TRẢ LỜI!
-              </div>
-            </div>
-          `;
+          subTextHtml = `<span style="color: #facc15;">${otherName} đã bấm</span>`;
+        } else if (!isAllowed || hasRung) {
+          subTextHtml = `<span style="color: #f87171;">Bạn đã mất lượt</span>`;
         }
 
+        const bellAreaHtml = `
+          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%;">
+            <button id="btn-player-buzzer" class="btn" ${canRing ? '' : 'disabled'} style="background: radial-gradient(circle, #ef4444 0%, #b91c1c 100%); color: white; border: 4px solid #facc15; box-shadow: 0 0 35px rgba(239, 68, 68, 0.8); border-radius: 999px; width: min(100%, 560px); height: 140px; padding: 0 40px; font-size: 32px; font-weight: 900; letter-spacing: 2px; display: inline-flex; align-items: center; justify-content: center;">
+              CHUÔNG
+            </button>
+            <div style="height: 24px; line-height: 24px; margin-top: 12px; font-size: 16px; font-weight: bold; text-align: center; display: flex; align-items: center; justify-content: center; white-space: nowrap;">
+              ${subTextHtml}
+            </div>
+          </div>
+        `;
+
         v3Container.innerHTML = `
-          <!-- Header thông tin vòng 3 -->
-          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 8px; margin-bottom: 14px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="background: #7c3aed; color: white; padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: bold;">CÂU HỎI SỐ ${activeQ.index || 1}</span>
+          <div style="display: flex; flex-direction: column; height: 100%; min-height: 0;">
+            <!-- Header thông tin vòng 3 -->
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 8px; margin-bottom: 12px; flex-shrink: 0;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="background: #7c3aed; color: white; padding: 4px 10px; border-radius: 6px; font-size: 13px; font-weight: bold;">CÂU HỎI SỐ ${activeQ.index || 1}</span>
+              </div>
+              <div style="background: #0f172a; border: 2px solid #a855f7; padding: 4px 14px; border-radius: 8px; font-size: 18px; color: #ffffff; font-weight: bold;" id="p-v3-timer-step-display">
+                BƯỚC: ${(typeof window.calculateRemainingSeconds === 'function') ? window.calculateRemainingSeconds(v3, 7, 'v3') : (v3.stepTimerSeconds ?? 7)}s
+              </div>
             </div>
-            <div style="background: #0f172a; border: 2px solid #a855f7; padding: 4px 14px; border-radius: 8px; font-size: 18px; color: #ffffff; font-weight: bold;" id="p-v3-timer-step-display">
-              BƯỚC: ${(typeof window.calculateRemainingSeconds === 'function') ? window.calculateRemainingSeconds(v3, 7, 'v3') : (v3.stepTimerSeconds ?? 7)}s
+
+            <!-- 4 Ô: Chủ đề và 3 gợi ý -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; flex-shrink: 0;">
+              ${renderBox('CHỦ ĐỀ', activeQ.topic, stage >= 1, '#c084fc', 'linear-gradient(135deg, #581c87, #3b0764)')}
+              ${renderBox('GỢI Ý 1', activeQ.clue1, stage >= 2, '#38bdf8', 'linear-gradient(135deg, #0369a1, #0c4a6e)')}
+              ${renderBox('GỢI Ý 2', activeQ.clue2, stage >= 3, '#f59e0b', 'linear-gradient(135deg, #b45309, #78350f)')}
+              ${renderBox('GỢI Ý 3', activeQ.clue3, stage >= 4, '#f43f5e', 'linear-gradient(135deg, #be123c, #881337)')}
             </div>
-          </div>
 
-          <!-- 4 Ô: Chủ đề và 3 gợi ý -->
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
-            ${renderBox('CHỦ ĐỀ', activeQ.topic, stage >= 1, '#c084fc', 'linear-gradient(135deg, #581c87, #3b0764)')}
-            ${renderBox('GỢI Ý 1', activeQ.clue1, stage >= 2, '#38bdf8', 'linear-gradient(135deg, #0369a1, #0c4a6e)')}
-            ${renderBox('GỢI Ý 2', activeQ.clue2, stage >= 3, '#f59e0b', 'linear-gradient(135deg, #b45309, #78350f)')}
-            ${renderBox('GỢI Ý 3', activeQ.clue3, stage >= 4, '#f43f5e', 'linear-gradient(135deg, #be123c, #881337)')}
-          </div>
-
-          <!-- Khu vực chuông bấm -->
-          <div style="background: #0f172a; border: 2px solid #7c3aed; border-radius: 16px; padding: 22px; display: flex; justify-content: center; align-items: center; min-height: 140px;">
-            ${bellAreaHtml}
+            <!-- Khu vực chuông bấm -->
+            <div style="background: #0f172a; border: 2px solid #7c3aed; border-radius: 16px; padding: 20px; display: flex; justify-content: center; align-items: center; flex: 1; min-height: 210px;">
+              ${bellAreaHtml}
+            </div>
           </div>
         `;
 
         const buzzBtnV3 = document.getElementById('btn-player-buzzer');
-        if (buzzBtnV3) {
+        if (buzzBtnV3 && canRing) {
           buzzBtnV3.onpointerdown = (e) => { e.preventDefault(); window.ringBuzzer(myPlayerId); };
           buzzBtnV3.onclick = (e) => { e.preventDefault(); window.ringBuzzer(myPlayerId); };
         }
@@ -948,7 +904,7 @@
           const displaySec = (typeof window.calculateRemainingSeconds === 'function')
             ? window.calculateRemainingSeconds(v4, 120, 'v4')
             : (v4.timerSeconds ?? 120);
-          timerV4El.textContent = `120s: ${displaySec}s`;
+          timerV4El.textContent = `Thời gian: ${displaySec}s`;
           timerV4El.style.color = '#ffffff';
           return;
         }
@@ -962,16 +918,15 @@
           const moneyFormatted = (box.money || 0).toLocaleString('vi-VN');
 
           return `
-            <div style="background: ${box.color}; color: ${textColor}; border: ${isSelected ? '3px solid #ffffff' : '2px solid rgba(255,255,255,0.3)'}; box-shadow: ${isSelected ? '0 0 25px rgba(255,255,255,0.8)' : '0 4px 10px rgba(0,0,0,0.3)'}; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; min-height: 150px; transition: all 0.3s ease;">
+            <div style="background: ${box.color}; color: ${textColor}; border: ${isSelected ? '3px solid #ffffff' : '2px solid rgba(255,255,255,0.3)'}; box-shadow: ${isSelected ? '0 0 25px rgba(255,255,255,0.8)' : '0 4px 10px rgba(0,0,0,0.3)'}; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 140px; transition: all 0.3s ease;">
               
-              <!-- Tiêu đề ô -->
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 15px; font-weight: 900;">${box.text} (${box.name})</span>
-                ${isSelected ? `<span style="background: #ffffff; color: #000000; font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px;">ĐANG CHỌN</span>` : ''}
-              </div>
+              ${isSelected ? `
+              <div style="display: flex; justify-content: flex-end; align-items: center;">
+                <span style="background: #ffffff; color: #000000; font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px;">ĐANG CHỌN</span>
+              </div>` : ''}
 
               <!-- Hộp tiền -->
-              <div style="background: rgba(0, 0, 0, 0.6); color: #ffffff; border-radius: 8px; padding: 8px 10px; margin: 8px 0;">
+              <div style="background: rgba(0, 0, 0, 0.6); color: #ffffff; border-radius: 8px; padding: 8px 10px;">
                 <div style="font-size: 10px; color: #cbd5e1;">GIÁ TRỊ TIỀN:</div>
                 <div style="font-size: 16px; font-weight: 900; color: ${box.revealedMoney ? '#facc15' : '#94a3b8'}; margin-top: 2px;">
                   ${box.revealedMoney ? `${moneyFormatted} VNĐ` : '[??? VNĐ]'}
@@ -980,10 +935,8 @@
 
               <!-- Hộp nội dung gợi ý -->
               <div style="background: rgba(0, 0, 0, 0.7); color: #ffffff; border-radius: 8px; padding: 8px 10px;">
-                <div style="font-size: 10px; color: #38bdf8; font-weight: bold;">GỢI Ý:</div>
-                <div style="font-size: 13px; font-weight: bold; margin-top: 2px; line-height: 1.3;">
-                  ${box.revealedClue ? `${clueObj.clue}` : '<i style="color: #64748b; font-weight: normal;">[Đang đóng]</i>'}
-                </div>
+                <div style="font-size: ${box.revealedClue ? '10px' : '12px'}; color: #38bdf8; font-weight: bold;">${box.revealedClue ? 'GỢI Ý:' : 'GỢI Ý'}</div>
+                ${box.revealedClue ? `<div style="font-size: 13px; font-weight: bold; margin-top: 2px; line-height: 1.3;">${clueObj.clue}</div>` : ''}
               </div>
 
             </div>
@@ -1000,23 +953,14 @@
             </div>
 
             <div style="background: #0f172a; border: 2px solid #eab308; padding: 6px 18px; border-radius: 10px; font-size: 20px; color: #ffffff; font-weight: bold;" id="p-v4-timer-display">
-              120s: ${(typeof window.calculateRemainingSeconds === 'function') ? window.calculateRemainingSeconds(v4, 120, 'v4') : (v4.timerSeconds ?? 120)}s
+              Thời gian: ${(typeof window.calculateRemainingSeconds === 'function') ? window.calculateRemainingSeconds(v4, 120, 'v4') : (v4.timerSeconds ?? 120)}s
             </div>
           </div>
 
           <!-- Banner Gợi ý tặng -->
-          <div style="background: ${v4.showGiftClue ? 'linear-gradient(135deg, #854d0e, #713f12)' : '#0f172a'}; border: 2px solid ${v4.showGiftClue ? '#facc15' : '#334155'}; border-radius: 14px; padding: 14px 18px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between;">
-            <div>
-              <div style="font-size: 12px; color: #fde047; font-weight: 900;">GỢI Ý TẶNG:</div>
-              <div style="font-size: 16px; color: #ffffff; font-weight: bold; margin-top: 2px;">
-                ${v4.showGiftClue ? `"${gift.clue || 'Nội dung gợi ý tặng'}"` : '<i style="color: #64748b; font-weight: normal;">[Gợi ý tặng đang đóng]</i>'}
-              </div>
-            </div>
-            <div>
-              <span style="background: ${v4.showGiftClue ? '#22c55e' : '#1e293b'}; color: white; font-size: 11px; font-weight: bold; padding: 4px 12px; border-radius: 999px;">
-                ${v4.showGiftClue ? 'ĐÃ MỞ' : 'ĐANG ĐÓNG'}
-              </span>
-            </div>
+          <div style="background: ${v4.showGiftClue ? 'linear-gradient(135deg, #854d0e, #713f12)' : '#0f172a'}; border: 2px solid ${v4.showGiftClue ? '#facc15' : '#334155'}; border-radius: 14px; padding: 14px 18px; margin-bottom: 18px; display: flex; flex-direction: column; justify-content: center;">
+            <div style="font-size: ${v4.showGiftClue ? '12px' : '14px'}; color: #fde047; font-weight: 900; text-transform: uppercase;">${v4.showGiftClue ? 'GỢI Ý TẶNG:' : 'GỢI Ý TẶNG'}</div>
+            ${v4.showGiftClue ? `<div style="font-size: 16px; color: #ffffff; font-weight: bold; margin-top: 4px;">"${gift.clue || 'Nội dung gợi ý tặng'}"</div>` : ''}
           </div>
 
           <!-- 6 Ô số màu sắc (1 - 6) -->
@@ -1044,83 +988,74 @@
           allowedList = [Number(chp.allowedPlayerId)];
         }
 
+        const rungList = Array.isArray(chp.rungPlayers) ? chp.rungPlayers.map(Number) : [];
+        const hasRung = rungList.includes(Number(pId));
         const isEligible = allowedList.includes(Number(pId));
-        const isWinnerMe = (winner && String(winner.playerId) === String(pId));
+        const isWinnerMe = Boolean(winner && Number(winner.playerId) === Number(pId));
+        const isOtherWinner = Boolean(winner && Number(winner.playerId) !== Number(pId));
+        const otherName = isOtherWinner
+          ? ((state.players && state.players[Number(winner.playerId) - 1]?.name) || winner.name || `Người chơi ${winner.playerId}`)
+          : '';
 
-        const currentCHPKey = `${isLocked}_${winner ? winner.playerId : 'none'}_${isEligible}_${isWinnerMe}_${activeQ ? activeQ.index + '_' + activeQ.q + '_' + activeQ.a : 'none'}_${showQ}_${showAns}`;
+        const currentCHPKey = `${isLocked}_${winner ? winner.playerId : 'none'}_${otherName}_${isEligible}_${hasRung}_${rungList.join(',')}_${isWinnerMe}_${activeQ ? activeQ.index + '_' + activeQ.q + '_' + activeQ.a : 'none'}_${showQ}_${showAns}`;
         if (lastRenderedCHPKey === currentCHPKey && document.getElementById('btn-player-chp-buzzer')) {
           return;
         }
         lastRenderedCHPKey = currentCHPKey;
 
-        let btnContent = '';
-        let btnDisabled = true;
-        let btnBg = 'linear-gradient(135deg, #334155, #1e293b)';
-        let btnShadow = 'none';
-
-        if (winner) {
-          if (isWinnerMe) {
-            btnContent = 'BẠN ĐÃ BẤM CHUÔNG THÀNH CÔNG!';
-            btnBg = 'linear-gradient(135deg, #16a34a, #15803d)';
-            btnShadow = '0 0 35px rgba(34, 197, 94, 0.8)';
-          } else {
-            const winnerName = winner.name ? winner.name.toUpperCase() : `PLAYER ${winner.playerId}`;
-            btnContent = `${winnerName} ĐÃ BẤM CHUÔNG TRƯỚC!`;
-            btnBg = 'linear-gradient(135deg, #334155, #1e293b)';
-          }
-        } else if (!isEligible) {
-          btnContent = 'BẠN KHÔNG ĐƯỢC PHÉP BẤM CHUÔNG';
-        } else if (isLocked) {
-          btnContent = 'CHUÔNG ĐANG KHÓA';
-        } else {
-          btnDisabled = false;
-          btnContent = 'BẤM CHUÔNG!';
-          btnBg = 'linear-gradient(135deg, #ef4444, #b91c1c)';
-          btnShadow = '0 0 40px rgba(239, 68, 68, 0.8), inset 0 2px 8px rgba(255,255,255,0.4)';
+        const canRing = !isWinnerMe && !isOtherWinner && isEligible && !hasRung && !isLocked;
+        let subTextHtml = '';
+        if (isWinnerMe) {
+          subTextHtml = `<span style="color: #4ade80;">Bạn đã bấm</span>`;
+        } else if (isOtherWinner) {
+          subTextHtml = `<span style="color: #facc15;">${otherName} đã bấm</span>`;
+        } else if (!isEligible || hasRung) {
+          subTextHtml = `<span style="color: #f87171;">Bạn đã mất lượt</span>`;
         }
 
-        container.innerHTML = `
-          <div style="display: flex; flex-direction: column; gap: 10px; width: 100%; height: 100%; justify-content: space-between;">
-            <div style="display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;">
-              <div style="background: #0f172a; border-radius: 10px; padding: 10px 14px; border: 1.5px solid #fbbf24;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                  <span style="color: #fbbf24; font-size: 11px; text-transform: uppercase;">
-                    ${(showQ && activeQ) ? `CÂU HỎI PHỤ SỐ ${activeQ.index || 1}` : 'CÂU HỎI PHỤ'}
-                  </span>
-                </div>
-                <div style="font-size: 16px; color: #ffffff; line-height: 1.35; min-height: 28px;">
-                  ${(showQ && activeQ) ? (activeQ.q || '') : '<span style="color: #64748b;">Chờ Controller hiện câu hỏi phụ...</span>'}
-                </div>
-              </div>
+        const ansNorm = String(activeQ?.a || '').trim().toLowerCase();
+        const isAnsDung = showQ && showAns && activeQ && (ansNorm === 'đúng' || ansNorm === 'dung' || ansNorm.includes('đúng')) && !ansNorm.includes('sai');
+        const isAnsSai = showQ && showAns && activeQ && (ansNorm === 'sai' || ansNorm.includes('sai'));
 
-              ${(showQ && showAns && activeQ) ? `
-                <div style="background: linear-gradient(135deg, #065f46, #047857); border: 2px solid #22c55e; border-radius: 10px; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center;">
-                  <span style="color: #a7f3d0; font-size: 12px;">ĐÁP ÁN ĐÚNG:</span>
-                  <span style="font-size: 16px; color: #facc15; font-weight: 900;">${activeQ.a || '---'}</span>
-                </div>
-              ` : ''}
+        container.innerHTML = `
+          <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; height: 100%; min-height: 0;">
+            <div style="display: grid; grid-template-columns: 3fr 1fr 1fr; gap: 10px; align-items: stretch; flex-shrink: 0; height: 112px; min-height: 112px; max-height: 112px;">
+              <div style="background: #0f172a; border-radius: 10px; padding: 12px 16px; border: 1.5px solid #fbbf24; height: 100%; display: flex; align-items: center; overflow-y: auto; box-sizing: border-box;">
+                <div style="font-size: 16px; color: #ffffff; line-height: 1.4; width: 100%;">${(showQ && activeQ) ? (activeQ.q || '') : ''}</div>
+              </div>
+              <div style="background: #0f172a; border: 2px solid ${isAnsDung ? '#facc15' : '#334155'}; opacity: ${isAnsSai ? '0.35' : '1'}; box-shadow: ${isAnsDung ? '0 0 20px rgba(250, 204, 21, 0.6)' : 'none'}; border-radius: 10px; padding: 10px; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; transition: all 0.25s ease; box-sizing: border-box;">
+                <span style="font-size: 20px; font-weight: 900; color: ${isAnsDung ? '#facc15' : (isAnsSai ? '#64748b' : '#ffffff')}; letter-spacing: 1px;">ĐÚNG</span>
+              </div>
+              <div style="background: #0f172a; border: 2px solid ${isAnsSai ? '#facc15' : '#334155'}; opacity: ${isAnsDung ? '0.35' : '1'}; box-shadow: ${isAnsSai ? '0 0 20px rgba(250, 204, 21, 0.6)' : 'none'}; border-radius: 10px; padding: 10px; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; transition: all 0.25s ease; box-sizing: border-box;">
+                <span style="font-size: 20px; font-weight: 900; color: ${isAnsSai ? '#facc15' : (isAnsDung ? '#64748b' : '#ffffff')}; letter-spacing: 1px;">SAI</span>
+              </div>
             </div>
 
-            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; min-height: 0;">
-              <button id="btn-player-chp-buzzer" ${btnDisabled ? 'disabled' : ''} class="btn" style="width: 210px; height: 210px; border-radius: 50%; background: ${btnBg}; color: white; font-size: 19px; font-weight: 900; border: 6px solid #ffffff; box-shadow: ${btnShadow}; cursor: ${btnDisabled ? 'not-allowed' : 'pointer'}; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px; line-height: 1.3;">
-                ${btnContent}
-              </button>
+            <div style="background: #0f172a; border: 2px solid #fbbf24; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; flex: 1; min-height: 240px;">
+              <div style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%;">
+                <button id="btn-player-chp-buzzer" ${canRing ? '' : 'disabled'} class="btn" style="background: radial-gradient(circle, #ef4444 0%, #b91c1c 100%); color: white; border: 4px solid #facc15; box-shadow: 0 0 35px rgba(239, 68, 68, 0.8); border-radius: 999px; width: min(100%, 560px); height: 150px; padding: 0 40px; font-size: 34px; font-weight: 900; letter-spacing: 2px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                  CHUÔNG
+                </button>
+                <div style="position: absolute; top: 100%; left: 0; right: 0; height: 24px; line-height: 24px; margin-top: 12px; font-size: 16px; font-weight: bold; text-align: center; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;">
+                  ${subTextHtml}
+                </div>
+              </div>
             </div>
           </div>
         `;
 
         const buzzBtn = document.getElementById('btn-player-chp-buzzer');
-        if (buzzBtn && !btnDisabled) {
+        if (buzzBtn && canRing) {
           buzzBtn.onpointerdown = (e) => {
             e.preventDefault();
             if (typeof window.ringCHPBuzzer === 'function') {
-              window.ringCHPBuzzer(myPlayerId);
+              window.ringCHPBuzzer(pId);
             }
           };
           buzzBtn.onclick = (e) => {
             e.preventDefault();
             if (typeof window.ringCHPBuzzer === 'function') {
-              window.ringCHPBuzzer(myPlayerId);
+              window.ringCHPBuzzer(pId);
             }
           };
         }
@@ -1137,17 +1072,13 @@
         const gradedResults = kg.gradedResults || {};
 
         const currentKey = `${activeQ ? activeQ.index + '_' + activeQ.question : 'none'}_${JSON.stringify(revealed)}_${selectedOpt}_${JSON.stringify(gradedResults)}`;
-        if (lastRenderedKGKey === currentKey && container.children.length > 0) {
+        if (lastRenderedKGKey === currentKey && (container.children.length > 0 || !activeQ)) {
           return;
         }
         lastRenderedKGKey = currentKey;
 
         if (!activeQ) {
-          container.innerHTML = `
-            <div style="background: #0f172a; border-radius: 12px; padding: 24px; text-align: center; border: 1.5px dashed #475569; color: #94a3b8; font-size: 14px;">
-              Đang chờ câu hỏi phần Khán giả...
-            </div>
-          `;
+          container.innerHTML = '';
           return;
         }
 
@@ -1157,7 +1088,6 @@
         container.innerHTML = `
           <div style="display: flex; flex-direction: column; gap: 12px;">
             <div style="background: #0f172a; border-radius: 12px; padding: 14px 16px; border: 1.5px solid #ec4899;">
-              <div style="font-size: 11px; color: #f472b6; margin-bottom: 4px;">CÂU HỎI KHÁN GIẢ SỐ ${activeQ.index || 1}</div>
               <div style="font-size: 16px; color: #ffffff; line-height: 1.4;">${activeQ.question || ''}</div>
             </div>
 
@@ -1186,7 +1116,7 @@
 
                 return `
                   <div style="background: ${bg}; border: ${border}; color: ${color}; border-radius: 10px; padding: 10px 14px; font-size: 15px;">
-                    <b>${optLetters[idx]}.</b> ${isRevealed ? (optText || '---') : '<span style="opacity: 0.5;">[Chưa mở]</span>'}
+                    <b>${optLetters[idx]}.</b>${isRevealed ? ` ${optText || '---'}` : ''}
                   </div>
                 `;
               }).join('')}

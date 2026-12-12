@@ -791,6 +791,7 @@
     chpState: {
       locked: true,
       buzzerWinner: null,
+      rungPlayers: [],
       allowedPlayerIds: [1, 2, 3, 4],
       allowedPlayerId: 'all',
       qIndex: 0,
@@ -2687,16 +2688,20 @@
 
     const isAllowed = allowedList.includes(Number(playerId));
     const isLocked = (chp.locked === true || chp.locked === undefined);
+    const rungList = Array.isArray(chp.rungPlayers) ? chp.rungPlayers.map(Number) : [];
+    const hasRung = rungList.includes(Number(playerId));
 
-    if (!isLocked && isAllowed && !chp.buzzerWinner) {
+    if (!isLocked && isAllowed && !hasRung && !chp.buzzerWinner) {
       const players = window.currentGameState.players || [];
       const p = players.find(x => Number(x.id) === Number(playerId)) || { name: `Player ${playerId}` };
       const nowServerMs = (typeof window.getServerNow === 'function') ? window.getServerNow() : Date.now();
       const now = new Date(nowServerMs);
       const timeStr = now.toLocaleTimeString('vi-VN') + '.' + String(Math.abs(nowServerMs) % 1000).padStart(3, '0');
+      const nextRungPlayers = [...rungList, Number(playerId)];
       
       const payload = {
         locked: true,
+        rungPlayers: nextRungPlayers,
         buzzerWinner: {
           playerId: Number(playerId),
           name: p.name,
@@ -2908,7 +2913,7 @@
         }
         const hostV4Timer = document.getElementById('host-v4-timer-display');
         if (hostV4Timer) {
-          hostV4Timer.textContent = `120s: ${rem}s`;
+          hostV4Timer.textContent = `Thời gian: ${rem}s`;
           hostV4Timer.style.color = '#ffffff';
         }
         const ctrlV4Timer = document.getElementById('ctrl-v4-timer-display');
@@ -2918,7 +2923,7 @@
         }
         const pV4Timer = document.getElementById('p-v4-timer-display');
         if (pV4Timer) {
-          pV4Timer.textContent = `120s: ${rem}s`;
+          pV4Timer.textContent = `Thời gian: ${rem}s`;
           pV4Timer.style.color = '#ffffff';
         }
         const ctrlPreviewTimer = document.getElementById('ctrl-v4-preview-timer-val');
@@ -2940,7 +2945,7 @@
         }
         const hostV4Timer = document.getElementById('host-v4-timer-display');
         if (hostV4Timer) {
-          hostV4Timer.textContent = `120s: ${stoppedSec}s`;
+          hostV4Timer.textContent = `Thời gian: ${stoppedSec}s`;
           hostV4Timer.style.color = '#ffffff';
         }
         const ctrlV4Timer = document.getElementById('ctrl-v4-timer-display');
@@ -2950,7 +2955,7 @@
         }
         const pV4Timer = document.getElementById('p-v4-timer-display');
         if (pV4Timer) {
-          pV4Timer.textContent = `120s: ${stoppedSec}s`;
+          pV4Timer.textContent = `Thời gian: ${stoppedSec}s`;
           pV4Timer.style.color = '#ffffff';
         }
         const ctrlPreviewTimer = document.getElementById('ctrl-v4-preview-timer-val');

@@ -101,6 +101,7 @@ function createDefaultGameState(roomId = '123456') {
     chpState: {
       locked: true,
       buzzerWinner: null,
+      rungPlayers: [],
       allowedPlayerIds: [1, 2, 3, 4],
       allowedPlayerId: 'all',
       qIndex: 0,
@@ -748,9 +749,20 @@ app.post('/api/game/state', (req, res) => {
     const prevChp = gameState.chpState || {};
     const nextChp = data.chpState;
     const preserveChpWinner = Boolean(prevChp.buzzerWinner && nextChp.buzzerWinner !== null);
+    let mergedRungPlayers = Array.isArray(nextChp.rungPlayers)
+      ? nextChp.rungPlayers.map(Number)
+      : (Array.isArray(prevChp.rungPlayers) ? prevChp.rungPlayers.map(Number) : []);
+    if (preserveChpWinner && prevChp.buzzerWinner?.playerId) {
+      mergedRungPlayers = Array.isArray(prevChp.rungPlayers) ? prevChp.rungPlayers.map(Number) : [];
+      const winId = Number(prevChp.buzzerWinner.playerId);
+      if (!mergedRungPlayers.includes(winId)) {
+        mergedRungPlayers.push(winId);
+      }
+    }
     gameState.chpState = {
       ...prevChp,
       ...nextChp,
+      rungPlayers: mergedRungPlayers,
       ...(preserveChpWinner ? {
         buzzerWinner: prevChp.buzzerWinner,
         locked: true
